@@ -1,0 +1,127 @@
+name: Windows checks, build, and release
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: windows-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: windows-2025
+    timeout-minutes: 60
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - name: Install pinned Rust toolchain
+        run: rustup toolchain install 1.97.1 --profile minimal --component clippy,rustfmt
+      - name: Select Rust toolchain
+        run: rustup override set 1.97.1
+      - name: Select native Windows Perl for bundled OpenSSL
+        shell: pwsh
+        run: |
+          if (-not (Test-Path C:/Strawberry/perl/bin/perl.exe)) { throw "Native Strawberry Perl is required for SQLCipher." }
+          "C:/Strawberry/perl/bin" >> $env:GITHUB_PATH
+      - name: Review publication boundary
+        run: python scripts/check-publication.py
+      - name: Check third-party notices are current
+        run: |
+          cargo install cargo-about --locked --features cli --version 0.9.3
+          python scripts/generate-notices.py --check
+      - name: Check version consistency
+        id: version
+        shell: pwsh
+        run: |
+          $version = (Get-Content package.json -Raw | ConvertFrom-Json).version
+          $tauriVersion = (Get-Content src-tauri/tauri.conf.json -Raw | ConvertFrom-Json).version
+          $cargoVersion = (Select-String -Path src-tauri/Cargo.toml -Pattern '^version = "([^"]+)"' | Select-Object -First 1).Matches.Groups[1].Value
+          if ($version -notmatch '^\d+\.\d+\.\d+$' -or $version -ne $tauriVersion -or $version -ne $cargoVersion) { throw 'App version numbers must agree.' }
+          if (-not (Select-String -Path README.md -SimpleMatch -Pattern "## Version $version " -Quiet)) { throw "README.md needs a '## Version $version' section for the release notes." }
+          "version=$version" >> $env:GITHUB_OUTPUT
+      - name: Install locked Node dependencies
+        run: npm ci --ignore-scripts
+      - name: JavaScript syntax checks
+        run: npm run check
+      - name: Frontend tests
+        run: npm test
+      - name: Rust formatting
+        run: cargo fmt --manifest-path src-tauri/Cargo.toml -- --check
+      - name: Native encryption and compatibility tests
+        run: cargo test --locked --manifest-path src-tauri/Cargo.toml
+      - name: Rust lint checks
+        run: cargo clippy --locked --manifest-path src-tauri/Cargo.toml --all-targets -- -D warnings
+      - name: Build Windows installer
+        run: npm run build -- -- --locked
+      - name: Prepare installer and checksum
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Path dist -Force | Out-Null
+          $installer = Get-ChildItem src-tauri/target/release/bundle/nsis/*-setup.exe
+          if (@($installer).Count -ne 1) { throw 'Expected exactly one Windows installer.' }
+          Copy-Item -LiteralPath $installer.FullName -Destination dist
+          $hash = (Get-FileHash -LiteralPath $installer.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
+          "$hash  $($installer.Name)" | Set-Content -Path dist/SHA256SUMS.txt -Encoding ascii
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: armory-windows
+          path: dist/*
+          if-no-files-found: error
+          retention-days: 14
+
+  release:
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    needs: build
+    runs-on: windows-2025
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+          sparse-checkout: README.md
+          sparse-checkout-cone-mode: false
+      - uses: actions/download-artifact@634f93cb2916e3fdff6788551b99b062d0335ce0 # v5
+        with:
+          name: armory-windows
+          path: release
+      - name: Publish a new version once
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+          APP_VERSION: ${{ needs.build.outputs.version }}
+        run: |
+          $tag = "v$env:APP_VERSION"
+          gh release view $tag --repo $env:GITHUB_REPOSITORY --json tagName 2>$null
+          if ($LASTEXITCODE -eq 0) { Write-Host "Release $tag already exists; leaving it unchanged."; exit 0 }
+          $assets = @(Get-ChildItem release/* | ForEach-Object { $_.FullName })
+          $readme = Get-Content README.md -Raw
+          $match = [regex]::Match($readme, "(?ms)^## Version $([regex]::Escape($env:APP_VERSION)) [^\r\n]*\r?\n(.*?)(?=^## |\z)")
+          if (-not $match.Success) { throw "README.md has no notes for version $env:APP_VERSION." }
+          $notes = @"
+          Armory $env:APP_VERSION for Windows x64.
+
+          $($match.Groups[1].Value.Trim())
+
+          Export an encrypted backup before installing. Existing vaults stay in the same local app-data folder. This development installer is unsigned.
+
+          Built from commit $env:GITHUB_SHA on a clean GitHub-hosted runner after automated tests and lint checks.
+          "@
+          $notes | Set-Content release-notes.md -Encoding utf8
+          gh release create $tag @assets --repo $env:GITHUB_REPOSITORY --target $env:GITHUB_SHA --title "Armory $env:APP_VERSION" --notes-file release-notes.md
+          if ($LASTEXITCODE -ne 0) { throw 'GitHub release creation failed.' }

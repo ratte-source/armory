@@ -1,0 +1,75 @@
+name: Bug report
+description: Report a visual defect, unexpected behavior, or data and workflow problem.
+title: "[Bug] "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Share only synthetic, non-sensitive examples. Do not attach a real vault, backup, plaintext export, firearm serial number, personal photo, passphrase, recovery key, token, or private application log. Redact screenshots before attaching them.
+  - type: input
+    id: version
+    attributes:
+      label: Armory version
+      description: Shown at the bottom of the sidebar, for example ARMORY / 0.6.2.
+    validations:
+      required: true
+  - type: input
+    id: windows
+    attributes:
+      label: Windows version
+      description: Include the edition/build if known.
+      placeholder: Windows 11
+    validations:
+      required: false
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area
+      options:
+        - Visual or layout
+        - Unexpected behavior
+        - Data, vault, backup, or restore
+        - Install, update, or launch
+        - Performance
+        - Keyboard or accessibility
+        - Other
+    validations:
+      required: true
+  - type: textarea
+    id: summary
+    attributes:
+      label: What happened?
+      description: Describe the problem without including private inventory details.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      description: Use a synthetic example and list the smallest repeatable steps.
+      placeholder: |
+        1. Open ...
+        2. Choose ...
+        3. Observe ...
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What did you expect?
+    validations:
+      required: true
+  - type: textarea
+    id: frequency
+    attributes:
+      label: How often does it happen?
+      placeholder: Every time, intermittently, once, or not sure.
+    validations:
+      required: false
+  - type: textarea
+    id: screenshots
+    attributes:
+      label: Screenshot or extra context
+      description: Optional. Redact names, serial numbers, photos, file paths, and other personal information before attaching.
+    validations:
+      required: false

@@ -1,0 +1,17 @@
+{
+  "name": "armory-windows",
+  "version": "0.6.2",
+  "private": true,
+  "license": "MIT OR Apache-2.0",
+  "description": "Armory encrypted local Windows inventory",
+  "scripts": {
+    "dev": "tauri dev",
+    "build": "tauri build",
+    "test": "node --test tests/*.test.cjs",
+    "test:native": "cargo test --manifest-path src-tauri/Cargo.toml",
+    "check": "node --check frontend/journal-ui.js && node --check frontend/domain.js && node --check frontend/app.js && node --check frontend/record-features.js && node --check frontend/vault.js && node --check frontend/settings.js"
+  },
+  "devDependencies": {
+    "@tauri-apps/cli": "^2"
+  }
+}

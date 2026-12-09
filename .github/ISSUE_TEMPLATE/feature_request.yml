@@ -1,0 +1,49 @@
+name: Feature or rework request
+description: Suggest a capability, workflow change, or UI/architecture rework.
+title: "[Idea] "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Describe the user problem and the outcome you want. Keep proposals compatible with Armory's local-first privacy promise unless you explicitly discuss the trade-offs.
+  - type: dropdown
+    id: kind
+    attributes:
+      label: Request type
+      options:
+        - New feature
+        - Workflow change
+        - UI or visual rework
+        - Performance or architecture rework
+        - Documentation
+        - Other
+    validations:
+      required: true
+  - type: textarea
+    id: problem
+    attributes:
+      label: What problem should this solve?
+      description: Explain the situation and who is affected.
+    validations:
+      required: true
+  - type: textarea
+    id: outcome
+    attributes:
+      label: What would a good outcome look like?
+      description: Describe the behavior or workflow you have in mind.
+    validations:
+      required: true
+  - type: textarea
+    id: context
+    attributes:
+      label: Examples or context
+      description: Screenshots or sketches are welcome after removing personal information and real inventory details.
+    validations:
+      required: false
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives and trade-offs
+      description: Include any workaround, privacy, offline-use, storage, or compatibility concerns.
+    validations:
+      required: false

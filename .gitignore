@@ -1,0 +1,49 @@
+# Dependencies and generated build output
+node_modules/
+src-tauri/target/
+src-tauri/gen/
+.release/
+dist/
+coverage/
+
+# Vaults, backups, exports, and local data (never commit)
+*.armory
+*.previous
+*.backup
+*.bak
+*.db
+*.db-*
+*.sqlite*
+*.csv
+*.tsv
+backups/
+exports/
+data/
+private/
+artifacts/
+armory-backup-*.json
+
+# Credentials and machine-specific settings
+.env
+.env.*
+*.pem
+*.key
+*.p12
+*.pfx
+*.log
+.npmrc
+.cargo/credentials*
+.claude/
+.codex/
+.agents/
+.idea/
+.vscode/
+Thumbs.db
+.DS_Store
+
+# Distributables belong in Releases
+*.exe
+*.msi
+*.zip
+*.7z
+*.pdb
